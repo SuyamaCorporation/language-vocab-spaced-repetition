@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>語学単語 間隔反復 学習</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .card-flip { perspective: 1000px; }
+  .card-inner { transition: transform 0.5s; transform-style: preserve-3d; }
+  .card-inner.flipped { transform: rotateY(180deg); }
+  .card-front, .card-back { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .card-back { transform: rotateY(180deg); }
+  .rating-btn:hover { transform: scale(1.05); }
+  .rating-btn { transition: all 0.15s; }
+</style>
+</head>
+<body class="bg-slate-900 text-white min-h-screen">
+<div class="max-w-2xl mx-auto px-4 py-8">
+  <h1 class="text-3xl font-bold text-center mb-2 text-emerald-300">📚 語学単語 間隔反復 学習</h1>
+  <p class="text-center text-gray-400 mb-6 text-sm">SM-2 アルゴリズム・復習最適化</p>
+
+  <!-- Tabs -->
+  <div class="flex gap-1 mb-6 bg-slate-800 p-1 rounded-xl" role="tablist">
+    <button onclick="showTab('study')" id="tab-study" class="flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-600 text-white transition-all" role="tab" aria-selected="true">📖 学習</button>
+    <button onclick="showTab('stats')" id="tab-stats" class="flex-1 py-2 rounded-lg text-sm font-bold text-gray-400 transition-all" role="tab" aria-selected="false">📊 統計</button>
+    <button onclick="showTab('decks')" id="tab-decks" class="flex-1 py-2 rounded-lg text-sm font-bold text-gray-400 transition-all" role="tab" aria-selected="false">🗂 デッキ</button>
+  </div>
+
+  <!-- Study Tab -->
+  <div id="tab-study-content">
+    <!-- Deck Selector -->
+    <div class="flex gap-2 mb-4 flex-wrap" role="radiogroup" aria-label="デッキ選択">
+      <button onclick="selectDeck('english')" id="deck-english" class="deck-btn bg-emerald-700 text-white px-4 py-2 rounded-full text-sm font-bold border-2 border-emerald-400" aria-pressed="true">🇺🇸 英語 TOEIC</button>
+      <button onclick="selectDeck('french')" id="deck-french" class="deck-btn bg-slate-700 text-gray-300 px-4 py-2 rounded-full text-sm font-bold border-2 border-transparent" aria-pressed="false">🇫🇷 フランス語</button>
+      <button onclick="selectDeck('spanish')" id="deck-spanish" class="deck-btn bg-slate-700 text-gray-300 px-4 py-2 rounded-full text-sm font-bold border-2 border-transparent" aria-pressed="false">🇪🇸 スペイン語</button>
+      <button onclick="selectDeck('german')" id="deck-german" class="deck-btn bg-slate-700 text-gray-300 px-4 py-2 rounded-full text-sm font-bold border-2 border-transparent" aria-pressed="false">🇩🇪 ドイツ語</button>
+    </div>
+
+    <!-- Due Count -->
+    <div class="flex gap-3 mb-4 text-sm" aria-live="polite">
+      <div class="flex-1 bg-slate-800 rounded-xl p-3 text-center">
+        <div id="due-count" class="text-2xl font-bold text-emerald-400">0</div>
+        <div class="text-xs text-gray-400">今日の学習カード</div>
+      </div>
+      <div class="flex-1 bg-slate-800 rounded-xl p-3 text-center">
+        <div id="learned-today" class="text-2xl font-bold text-blue-400">0</div>
+        <div class="text-xs text-gray-400">今日完了</div>
+      </div>
+      <div class="flex-1 bg-slate-800 rounded-xl p-3 text-center">
+        <div id="accuracy-rate" class="text-2xl font-bold text-purple-400">—%</div>
+        <div class="text-xs text-gray-400">正答率</div>
+      </div>
+    </div>
+
+    <!-- Flash Card -->
+    <div id="card-area">
+      <div class="card-flip mb-4" style="height:220px">
+        <div class="card-inner relative w-full h-full" id="card-inner">
+          <div class="card-front absolute inset-0 bg-slate-800 rounded-2xl flex flex-col items-center justify-center p-6 border-2 border-slate-700">
+            <div class="text-xs text-gray-500 mb-2" id="card-lang">英語</div>
+            <div id="card-word" class="text-4xl font-bold text-white text-center mb-2">—</div>
+            <div id="card-phonetic" class="text-sm text-gray-400"></div>
+            <div class="absolute bottom-4 text-xs text-gray-600">タップして答えを見る</div>
+          </div>
+          <div class="card-back absolute inset-0 bg-emerald-900 rounded-2xl flex flex-col items-center justify-center p-6 border-2 border-emerald-700">
+            <div id="card-meaning" class="text-2xl font-bold text-white text-center mb-3">—</div>
+            <div id="card-example" class="text-sm text-emerald-200 text-center italic px-4"></div>
+          </div>
+        </div>
+      </div>
+
+      <button onclick="flipCard()" id="flip-btn" class="w-full bg-slate-700 hover:bg-slate-600 text-white py-3 rounded-xl text-sm font-bold mb-4 transition-all">答えを見る 👁</button>
+
+      <!-- Rating buttons (hidden until flipped) -->
+      <div id="rating-area" class="hidden">
+        <p class="text-center text-xs text-gray-400 mb-3">どのくらい覚えていましたか？</p>
+        <div class="grid grid-cols-5 gap-2">
+          <button onclick="rateCard(1)" class="rating-btn bg-red-800 hover:bg-red-700 rounded-xl py-3 text-center" aria-label="評価1: 全く覚えていない">
+            <div class="text-lg">😰</div><div class="text-xs mt-1">全く<br>不明</div>
+          </button>
+          <button onclick="rateCard(2)" class="rating-btn bg-orange-800 hover:bg-orange-700 rounded-xl py-3 text-center" aria-label="評価2: ほぼ不正解">
+            <div class="text-lg">😓</div><div class="text-xs mt-1">不正解</div>
+          </button>
+          <button onclick="rateCard(3)" class="rating-btn bg-yellow-800 hover:bg-yellow-700 rounded-xl py-3 text-center" aria-label="評価3: なんとか正解">
+            <div class="text-lg">😐</div><div class="text-xs mt-1">曖昧</div>
+          </button>
+          <button onclick="rateCard(4)" class="rating-btn bg-green-700 hover:bg-green-600 rounded-xl py-3 text-center" aria-label="評価4: 正解">
+            <div class="text-lg">😊</div><div class="text-xs mt-1">正解</div>
+          </button>
+          <button onclick="rateCard(5)" class="rating-btn bg-emerald-600 hover:bg-emerald-500 rounded-xl py-3 text-center" aria-label="評価5: 完璧">
+            <div class="text-lg">🌟</div><div class="text-xs mt-1">完璧</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- All Done State -->
+      <div id="done-area" class="hidden bg-slate-800 rounded-2xl p-8 text-center">
+        <div class="text-5xl mb-4">🎉</div>
+        <h2 class="text-xl font-bold text-emerald-300 mb-2">今日の学習完了！</h2>
+        <p class="text-gray-400 text-sm">次の復習カードは明日以降に登場します。</p>
+        <button onclick="showTab('stats')" class="mt-4 bg-emerald-700 hover:bg-emerald-600 text-white px-6 py-2 rounded-xl text-sm font-bold">統計を見る</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats Tab -->
+  <div id="tab-stats-content" class="hidden">
+    <div class="space-y-4">
+      <div class="grid grid-cols-2 gap-3">
+        <div class="bg-slate-800 rounded-2xl p-4 text-center">
+          <div id="stat-total" class="text-3xl font-bold text-white">0</div>
+          <div class="text-xs text-gray-400 mt-1">総カード数</div>
+        </div>
+        <div class="bg-slate-800 rounded-2xl p-4 text-center">
+          <div id="stat-learned" class="text-3xl font-bold text-emerald-400">0</div>
+          <div class="text-xs text-gray-400 mt-1">習得済み</div>
+        </div>
+        <div class="bg-slate-800 rounded-2xl p-4 text-center">
+          <div id="stat-today" class="text-3xl font-bold text-blue-400">0</div>
+          <div class="text-xs text-gray-400 mt-1">今日学習</div>
+        </div>
+        <div class="bg-slate-800 rounded-2xl p-4 text-center">
+          <div id="stat-accuracy" class="text-3xl font-bold text-purple-400">—%</div>
+          <div class="text-xs text-gray-400 mt-1">全期間正答率</div>
+        </div>
+      </div>
+      <!-- Progress Chart (simple bars) -->
+      <div class="bg-slate-800 rounded-2xl p-5">
+        <h3 class="text-sm font-semibold text-gray-400 mb-4">デッキ別 進捗</h3>
+        <div id="deck-progress" class="space-y-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Decks Tab -->
+  <div id="tab-decks-content" class="hidden">
+    <div id="deck-list" class="space-y-3"></div>
+  </div>
+</div>
+
+<script>
+// SM-2 algorithm: https://www.supermemo.com/en/archives1990-2015/english/ol/sm2
+// interval: days until next review, easeFactor: multiplier, repetitions: consecutive correct
+
+const TODAY = new Date().toISOString().slice(0,10);
+
+const DECKS = {
+  english: {
+    name: '英語 TOEIC', flag: '🇺🇸', lang: '英語',
+    cards: [
+      {id:'en1',w:'abundant',ph:'/əˈbʌndənt/',m:'豊富な',ex:'The region has abundant natural resources.'},
+      {id:'en2',w:'acquire',ph:'/əˈkwaɪər/',m:'取得する・習得する',ex:'She acquired new skills through training.'},
+      {id:'en3',w:'adjacent',ph:'/əˈdʒeɪsənt/',m:'隣接した',ex:'The hotel is adjacent to the airport.'},
+      {id:'en4',w:'allocate',ph:'/ˈæləkeɪt/',m:'割り当てる',ex:'Funds were allocated for the project.'},
+      {id:'en5',w:'amend',ph:'/əˈmɛnd/',m:'修正する・改正する',ex:'The contract was amended twice.'},
+      {id:'en6',w:'anticipate',ph:'/ænˈtɪsɪpeɪt/',m:'予期する・期待する',ex:'We anticipate strong demand.'},
+      {id:'en7',w:'assess',ph:'/əˈsɛs/',m:'評価する・査定する',ex:'Please assess the situation carefully.'},
+      {id:'en8',w:'authorize',ph:'/ˈɔːθəraɪz/',m:'承認する・権限を与える',ex:'Only managers can authorize purchases.'},
+      {id:'en9',w:'commence',ph:'/kəˈmɛns/',m:'始める・開始する',ex:'Work will commence next Monday.'},
+      {id:'en10',w:'comply',ph:'/kəmˈplaɪ/',m:'従う・遵守する',ex:'All employees must comply with the policy.'},
+      {id:'en11',w:'comprehensive',ph:'/ˌkɒmprɪˈhɛnsɪv/',m:'包括的な',ex:'A comprehensive review was conducted.'},
+      {id:'en12',w:'consecutive',ph:'/kənˈsɛkjʊtɪv/',m:'連続した',ex:'We had three consecutive wins.'},
+      {id:'en13',w:'consolidate',ph:'/kənˈsɒlɪdeɪt/',m:'統合する・強化する',ex:'The companies will consolidate operations.'},
+      {id:'en14',w:'contingent',ph:'/kənˈtɪndʒənt/',m:'条件付きの・次第の',ex:'Approval is contingent on the results.'},
+      {id:'en15',w:'delegate',ph:'/ˈdɛlɪɡeɪt/',m:'委任する・代表者',ex:'She delegated tasks to her team.'},
+      {id:'en16',w:'diligent',ph:'/ˈdɪlɪdʒənt/',m:'勤勉な',ex:'He is a diligent worker.'},
+      {id:'en17',w:'distribute',ph:'/dɪˈstrɪbjuːt/',m:'配布する・配給する',ex:'Reports were distributed to stakeholders.'},
+      {id:'en18',w:'elaborate',ph:'/ɪˈlæbərɪt/',m:'詳細に述べる・精巧な',ex:'Could you elaborate on that point?'},
+      {id:'en19',w:'eligible',ph:'/ˈɛlɪdʒɪbəl/',m:'資格のある・適格な',ex:'All employees are eligible for the bonus.'},
+      {id:'en20',w:'enforce',ph:'/ɪnˈfɔːrs/',m:'施行する・強制する',ex:'New rules will be enforced next month.'},
+      {id:'en21',w:'facilitate',ph:'/fəˈsɪlɪteɪt/',m:'促進する・容易にする',ex:'Technology facilitates communication.'},
+      {id:'en22',w:'fluctuate',ph:'/ˈflʌktʃueɪt/',m:'変動する',ex:'Prices fluctuate with demand.'},
+      {id:'en23',w:'implement',ph:'/ˈɪmplɪmɛnt/',m:'実施する・実装する',ex:'We will implement the plan next quarter.'},
+      {id:'en24',w:'incentive',ph:'/ɪnˈsɛntɪv/',m:'奨励金・動機付け',ex:'Bonuses serve as incentives.'},
+      {id:'en25',w:'negotiate',ph:'/nɪˈɡoʊʃieɪt/',m:'交渉する',ex:'We need to negotiate the terms.'},
+      {id:'en26',w:'obsolete',ph:'/ˌɒbsəˈliːt/',m:'時代遅れの・廃れた',ex:'The technology has become obsolete.'},
+      {id:'en27',w:'optimize',ph:'/ˈɒptɪmaɪz/',m:'最適化する',ex:'We must optimize our processes.'},
+      {id:'en28',w:'preliminary',ph:'/prɪˈlɪmɪnərɪ/',m:'予備的な・準備の',ex:'A preliminary study was conducted.'},
+      {id:'en29',w:'proficient',ph:'/prəˈfɪʃənt/',m:'熟練した',ex:'She is proficient in three languages.'},
+      {id:'en30',w:'substantial',ph:'/səbˈstænʃəl/',m:'かなりの・実質的な',ex:'There was a substantial increase in revenue.'},
+      {id:'en31',w:'streamline',ph:'/ˈstriːmlaɪn/',m:'効率化する',ex:'We streamlined the approval process.'},
+      {id:'en32',w:'terminate',ph:'/ˈtɜːrmɪneɪt/',m:'終了する・解雇する',ex:'The contract was terminated early.'},
+      {id:'en33',w:'validate',ph:'/ˈvælɪdeɪt/',m:'検証する・有効にする',ex:'Please validate your email address.'},
+    ]
+  },
+  french: {
+    name: 'フランス語 基礎', flag: '🇫🇷', lang: 'フランス語',
+    cards: [
+      {id:'fr1',w:'bonjour',ph:'/bɔ̃ʒuʁ/',m:'こんにちは',ex:'Bonjour, comment allez-vous?'},
+      {id:'fr2',w:'merci',ph:'/mɛʁsi/',m:'ありがとう',ex:'Merci beaucoup pour votre aide.'},
+      {id:'fr3',w:'s\'il vous plaît',ph:'/silvuplɛ/',m:'お願いします',ex:'Un café, s\'il vous plaît.'},
+      {id:'fr4',w:'maison',ph:'/mɛzɔ̃/',m:'家',ex:'Ma maison est grande.'},
+      {id:'fr5',w:'travail',ph:'/tʁavaj/',m:'仕事',ex:'Je vais au travail.'},
+      {id:'fr6',w:'manger',ph:'/mɑ̃ʒe/',m:'食べる',ex:'Je veux manger une pizza.'},
+      {id:'fr7',w:'beau / belle',ph:'/bo/bɛl/',m:'美しい',ex:'C\'est une belle journée.'},
+      {id:'fr8',w:'amour',ph:'/amuʁ/',m:'愛',ex:'L\'amour est magnifique.'},
+      {id:'fr9',w:'livre',ph:'/livʁ/',m:'本',ex:'J\'aime lire des livres.'},
+      {id:'fr10',w:'voyage',ph:'/vwajɑʒ/',m:'旅行',ex:'Je prépare mon voyage en Japon.'},
+    ]
+  },
+  spanish: {
+    name: 'スペイン語 基礎', flag: '🇪🇸', lang: 'スペイン語',
+    cards: [
+      {id:'es1',w:'hola',ph:'/ˈola/',m:'こんにちは',ex:'¡Hola! ¿Cómo estás?'},
+      {id:'es2',w:'gracias',ph:'/ˈɡɾaθjas/',m:'ありがとう',ex:'Muchas gracias por tu ayuda.'},
+      {id:'es3',w:'trabajo',ph:'/tɾaˈβaxo/',m:'仕事',ex:'Me gusta mi trabajo.'},
+      {id:'es4',w:'casa',ph:'/ˈkasa/',m:'家',ex:'Mi casa es tu casa.'},
+      {id:'es5',w:'comer',ph:'/koˈmeɾ/',m:'食べる',ex:'Vamos a comer juntos.'},
+      {id:'es6',w:'hermoso / hermosa',ph:'/eɾˈmoso/',m:'美しい',ex:'Qué día tan hermoso.'},
+      {id:'es7',w:'amigo',ph:'/aˈmiɣo/',m:'友達',ex:'Él es mi mejor amigo.'},
+      {id:'es8',w:'tiempo',ph:'/ˈtjempo/',m:'時間・天気',ex:'No tengo tiempo ahora.'},
+      {id:'es9',w:'ciudad',ph:'/θjuˈðað/',m:'都市',ex:'Me encanta esta ciudad.'},
+      {id:'es10',w:'libro',ph:'/ˈliβɾo/',m:'本',ex:'Estoy leyendo un libro interesante.'},
+    ]
+  },
+  german: {
+    name: 'ドイツ語 基礎', flag: '🇩🇪', lang: 'ドイツ語',
+    cards: [
+      {id:'de1',w:'Guten Morgen',ph:'/ˈɡuːtən ˈmɔʁɡən/',m:'おはようございます',ex:'Guten Morgen! Wie geht es Ihnen?'},
+      {id:'de2',w:'Danke',ph:'/ˈdaŋkə/',m:'ありがとう',ex:'Vielen Dank für Ihre Hilfe.'},
+      {id:'de3',w:'Arbeit',ph:'/ˈaʁbaɪt/',m:'仕事',ex:'Die Arbeit macht Spaß.'},
+      {id:'de4',w:'Haus',ph:'/haʊs/',m:'家',ex:'Das Haus ist sehr groß.'},
+      {id:'de5',w:'essen',ph:'/ˈɛsən/',m:'食べる',ex:'Was möchten Sie essen?'},
+      {id:'de6',w:'schön',ph:'/ʃøːn/',m:'美しい・素晴らしい',ex:'Das Wetter ist heute schön.'},
+      {id:'de7',w:'Freund / Freundin',ph:'/fʁɔʏnt/',m:'友達',ex:'Er ist mein bester Freund.'},
+      {id:'de8',w:'Zeit',ph:'/tsaɪt/',m:'時間',ex:'Ich habe keine Zeit.'},
+      {id:'de9',w:'Stadt',ph:'/ʃtat/',m:'都市',ex:'Berlin ist eine große Stadt.'},
+      {id:'de10',w:'Buch',ph:'/buːx/',m:'本',ex:'Ich lese ein interessantes Buch.'},
+    ]
+  }
+};
+
+let currentDeck = 'english';
+let srsData = {}; // cardId -> {interval, easeFactor, repetitions, nextReview, totalReviews, correctReviews}
+let dueCards = [];
+let currentCardIndex = 0;
+let flipped = false;
+let todayStats = {learned: 0, correct: 0, total: 0};
+
+function initCard(cardId) {
+  if (!srsData[cardId]) {
+    srsData[cardId] = {interval:1, easeFactor:2.5, repetitions:0, nextReview:TODAY, totalReviews:0, correctReviews:0};
+  }
+  return srsData[cardId];
+}
+
+function sm2Update(card, quality) {
+  // quality: 1-5
+  card.totalReviews++;
+  if (quality >= 3) card.correctReviews++;
+
+  if (quality < 3) {
+    card.repetitions = 0;
+    card.interval = 1;
+  } else {
+    if (card.repetitions === 0) card.interval = 1;
+    else if (card.repetitions === 1) card.interval = 6;
+    else card.interval = Math.round(card.interval * card.easeFactor);
+    card.repetitions++;
+    card.easeFactor = Math.max(1.3, card.easeFactor + 0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
+  }
+
+  const next = new Date();
+  next.setDate(next.getDate() + card.interval);
+  card.nextReview = next.toISOString().slice(0,10);
+}
+
+function getDueCards(deckId) {
+  return DECKS[deckId].cards.filter(card => {
+    const srs = initCard(card.id);
+    return srs.nextReview <= TODAY;
+  });
+}
+
+function selectDeck(deckId) {
+  currentDeck = deckId;
+  document.querySelectorAll('.deck-btn').forEach(btn => {
+    btn.classList.remove('bg-emerald-700','text-white','border-emerald-400');
+    btn.classList.add('bg-slate-700','text-gray-300','border-transparent');
+    btn.setAttribute('aria-pressed','false');
+  });
+  const btn = document.getElementById('deck-'+deckId);
+  btn.classList.add('bg-emerald-700','text-white','border-emerald-400');
+  btn.classList.remove('bg-slate-700','text-gray-300','border-transparent');
+  btn.setAttribute('aria-pressed','true');
+  startSession();
+}
+
+function startSession() {
+  dueCards = getDueCards(currentDeck);
+  currentCardIndex = 0;
+  todayStats = {learned:0, correct:0, total:0};
+  updateStats();
+  showNextCard();
+}
+
+function showNextCard() {
+  flipped = false;
+  document.getElementById('card-inner').classList.remove('flipped');
+  document.getElementById('rating-area').classList.add('hidden');
+  document.getElementById('flip-btn').classList.remove('hidden');
+
+  if (currentCardIndex >= dueCards.length) {
+    document.getElementById('card-area').classList.add('hidden');
+    document.getElementById('done-area').classList.remove('hidden');
+    document.getElementById('card-area').appendChild(document.getElementById('done-area'));
+    document.getElementById('done-area').classList.remove('hidden');
+    // Show done state properly
+    document.getElementById('card-area').style.display = '';
+    document.getElementById('flip-btn').style.display = 'none';
+    document.getElementById('done-area').classList.remove('hidden');
+    return;
+  }
+
+  document.getElementById('done-area').classList.add('hidden');
+  document.getElementById('flip-btn').style.display = '';
+  const card = dueCards[currentCardIndex];
+  const deck = DECKS[currentDeck];
+  document.getElementById('card-lang').textContent = deck.lang;
+  document.getElementById('card-word').textContent = card.w;
+  document.getElementById('card-phonetic').textContent = card.ph || '';
+  document.getElementById('card-meaning').textContent = card.m;
+  document.getElementById('card-example').textContent = card.ex ? `"${card.ex}"` : '';
+}
+
+function flipCard() {
+  flipped = !flipped;
+  document.getElementById('card-inner').classList.toggle('flipped', flipped);
+  document.getElementById('flip-btn').classList.toggle('hidden', flipped);
+  document.getElementById('rating-area').classList.toggle('hidden', !flipped);
+}
+
+function rateCard(quality) {
+  const card = dueCards[currentCardIndex];
+  const srs = initCard(card.id);
+  sm2Update(srs, quality);
+  todayStats.total++;
+  if (quality >= 4) { todayStats.correct++; todayStats.learned++; }
+  currentCardIndex++;
+  saveData();
+  updateStats();
+  showNextCard();
+}
+
+function updateStats() {
+  const total = dueCards.length;
+  const remaining = Math.max(0, total - currentCardIndex);
+  document.getElementById('due-count').textContent = remaining;
+  document.getElementById('learned-today').textContent = todayStats.learned;
+  const acc = todayStats.total > 0 ? Math.round((todayStats.correct / todayStats.total) * 100) : '—';
+  document.getElementById('accuracy-rate').textContent = (acc === '—' ? '—' : acc) + '%';
+}
+
+function showTab(tab) {
+  ['study','stats','decks'].forEach(t => {
+    document.getElementById('tab-'+t+'-content').classList.toggle('hidden', t !== tab);
+    const btn = document.getElementById('tab-'+t);
+    btn.classList.toggle('bg-emerald-600', t === tab);
+    btn.classList.toggle('text-white', t === tab);
+    btn.classList.toggle('text-gray-400', t !== tab);
+    btn.setAttribute('aria-selected', t === tab);
+  });
+  if (tab === 'stats') renderStats();
+  if (tab === 'decks') renderDecks();
+}
+
+function renderStats() {
+  let totalCards = 0, learnedCards = 0, totalReviews = 0, correctReviews = 0;
+  Object.values(DECKS).forEach(deck => {
+    deck.cards.forEach(card => {
+      totalCards++;
+      const srs = srsData[card.id];
+      if (srs && srs.repetitions > 0) learnedCards++;
+      if (srs) { totalReviews += srs.totalReviews || 0; correctReviews += srs.correctReviews || 0; }
+    });
+  });
+  document.getElementById('stat-total').textContent = totalCards;
+  document.getElementById('stat-learned').textContent = learnedCards;
+  document.getElementById('stat-today').textContent = todayStats.learned;
+  document.getElementById('stat-accuracy').textContent = totalReviews > 0 ? Math.round((correctReviews/totalReviews)*100)+'%' : '—%';
+
+  const dp = document.getElementById('deck-progress');
+  dp.innerHTML = Object.entries(DECKS).map(([id,deck]) => {
+    const total = deck.cards.length;
+    const learned = deck.cards.filter(c => srsData[c.id]?.repetitions > 0).length;
+    const pct = Math.round((learned/total)*100);
+    return `<div>
+      <div class="flex justify-between text-xs text-gray-400 mb-1"><span>${deck.flag} ${deck.name}</span><span>${learned}/${total}</span></div>
+      <div class="h-3 bg-slate-700 rounded-full overflow-hidden">
+        <div class="h-full bg-emerald-500 rounded-full transition-all" style="width:${pct}%"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderDecks() {
+  document.getElementById('deck-list').innerHTML = Object.entries(DECKS).map(([id,deck]) => {
+    const due = getDueCards(id).length;
+    return `<div class="bg-slate-800 rounded-2xl p-4 flex items-center gap-4">
+      <div class="text-3xl">${deck.flag}</div>
+      <div class="flex-1">
+        <div class="font-bold">${deck.name}</div>
+        <div class="text-xs text-gray-400">${deck.cards.length}語収録</div>
+      </div>
+      <div class="text-right">
+        <div class="text-emerald-400 font-bold text-lg">${due}</div>
+        <div class="text-xs text-gray-500">復習待ち</div>
+      </div>
+      <button onclick="selectDeck('${id}');showTab('study')" class="bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-2 rounded-xl text-sm font-bold transition-all">学習開始</button>
+    </div>`;
+  }).join('');
+}
+
+function saveData() {
+  localStorage.setItem('srs_data', JSON.stringify(srsData));
+}
+
+function loadData() {
+  try { srsData = JSON.parse(localStorage.getItem('srs_data') || '{}'); } catch(e) {}
+  // Initialize all cards
+  Object.values(DECKS).forEach(deck => deck.cards.forEach(card => initCard(card.id)));
+}
+
+loadData();
+startSession();
+</script>
+</body>
+</html>
